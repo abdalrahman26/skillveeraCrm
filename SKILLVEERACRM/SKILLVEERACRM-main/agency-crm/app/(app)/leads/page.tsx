@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { useApp } from '@/components/AppContext';
 import { AddLeadModal, AssignModal } from '@/components/LeadModals';
 import { Empty, Spinner, StageBadge } from '@/components/ui';
-import { useSupabase } from '@/lib/hooks';
+import { useClients, useServices, useSupabase } from '@/lib/hooks';
 import { can } from '@/lib/perms';
 import { SERVICES, SOURCES, STAGES, findOpt } from '@/lib/constants';
 import { fmtDateTime, fmtNum, fromNow, waLink } from '@/lib/format';
@@ -37,6 +37,7 @@ function filtersFromUrl(sp: URLSearchParams) {
   return {
     status: sp.get('status') ?? '',
     assigned: sp.get('assigned') ?? '',
+    client: sp.get('client') ?? '',
     followup: sp.get('followup') ?? '',
     ids: ids.length ? ids : undefined,
     sort: sort && sort in SORTS ? sort : null,
@@ -46,6 +47,8 @@ function filtersFromUrl(sp: URLSearchParams) {
 function LeadsInner() {
   const { profile, team, openLead } = useApp();
   const supabase = useSupabase();
+  const { active: clientList, nameOf: clientName } = useClients();
+  const { options: serviceOpts } = useServices();
   const sp = useSearchParams();
   const { tr, L, lang } = useI18n();
   const viewAll = can(profile, 'view_all');
@@ -197,8 +200,13 @@ function LeadsInner() {
           <option value="">{tr('كل المراحل', 'All stages')}</option>{STAGES.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
         </select>
         <select className="input" value={filters.service} onChange={setF('service')}>
-          <option value="">{tr('كل الخدمات', 'All services')}</option>{SERVICES.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
+          <option value="">{tr('كل الخدمات', 'All services')}</option>{serviceOpts.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
         </select>
+        {clientList.length > 0 && (
+          <select className="input" value={filters.client} onChange={setF('client')}>
+            <option value="">{tr('كل العملاء', 'All clients')}</option>{clientList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
         <select className="input" value={filters.source} onChange={setF('source')}>
           <option value="">{tr('كل المصادر', 'All sources')}</option>{SOURCES.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
         </select>
@@ -257,6 +265,7 @@ function LeadsInner() {
                 </th>
                 <th className="th">{tr('الاسم', 'Name')}</th>
                 <th className="th">{tr('الموبايل', 'Phone')}</th>
+                <th className="th">{tr('العميل', 'Client')}</th>
                 <th className="th">{tr('الخدمة', 'Service')}</th>
                 <th className="th">{tr('المصدر', 'Source')}</th>
                 <th className="th">{tr('المرحلة', 'Stage')}</th>
@@ -267,9 +276,9 @@ function LeadsInner() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} className="py-16"><Spinner className="mx-auto h-7 w-7" /></td></tr>
+                <tr><td colSpan={10} className="py-16"><Spinner className="mx-auto h-7 w-7" /></td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={9}><Empty text={tr('مفيش ليدز بالفلاتر دي', 'No leads match these filters')} icon={Users} /></td></tr>
+                <tr><td colSpan={10}><Empty text={tr('مفيش ليدز بالفلاتر دي', 'No leads match these filters')} icon={Users} /></td></tr>
               ) : rows.map((r) => {
                 const late = r.next_followup_at && new Date(r.next_followup_at).getTime() < Date.now();
                 const wa = waLink(r.phone);
@@ -298,6 +307,7 @@ function LeadsInner() {
                         </div>
                       ) : '—'}
                     </td>
+                    <td className="td text-xs">{clientName(r.client_id) ?? '—'}</td>
                     <td className="td text-xs">{r.service ? L(findOpt(SERVICES, r.service)) : '—'}</td>
                     <td className="td text-xs">{r.source ? L(findOpt(SOURCES, r.source)) : '—'}</td>
                     <td className="td"><StageBadge status={r.status} /></td>

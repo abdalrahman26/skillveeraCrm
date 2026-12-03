@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
  * POST /api/webhook/leads?key=WEBHOOK_SECRET
  * Body: { "name": "...", "phone": "...", "email": "...", "source": "...", "campaign": "...", "service": "..." }
  * أو Array من نفس الشكل
+ * العميل (اختياري): ضيف ?client=اسم_العميل في اللينك، أو حقل "client" (اسم أو id) في الـ Body
  */
 
 type Body = Record<string, unknown>;
@@ -24,6 +25,8 @@ const KNOWN: Record<string, string[]> = {
   campaign: ['campaign', 'campaign_name', 'ad_name', 'form_name'],
   city: ['city', 'المدينة'],
 };
+
+const CLIENT_KEYS = ['client_id', 'client', 'client_name', 'العميل'];
 
 function pick(o: Body, keys: string[]) {
   for (const k of keys) {
@@ -52,7 +55,19 @@ export async function POST(req: NextRequest) {
   }
 
   const items = (Array.isArray(payload) ? payload : [payload]).filter((x): x is Body => !!x && typeof x === 'object');
-  const known = new Set(Object.values(KNOWN).flat());
+  const known = new Set([...Object.values(KNOWN).flat(), ...CLIENT_KEYS]);
+  const admin = createAdminClient();
+
+  // العملاء: بنحوّل الاسم/الـ id لـ client_id (لو الجدول مش موجود أو الاسم مش معروف، الليد بيتسجل عادي من غير عميل)
+  const urlClient = req.nextUrl.searchParams.get('client')?.trim() || null;
+  const clientIds = new Map<string, string>();
+  if (urlClient || items.some((b) => pick(b, CLIENT_KEYS))) {
+    const { data: cl } = await admin.from('clients').select('id, name');
+    for (const c of (cl ?? []) as { id: string; name: string }[]) {
+      clientIds.set(c.id.toLowerCase(), c.id);
+      clientIds.set(c.name.trim().toLowerCase(), c.id);
+    }
+  }
 
   const rows = items.map((b) => {
     const row: Record<string, unknown> = {};
@@ -64,12 +79,14 @@ export async function POST(req: NextRequest) {
     row.extra = extra;
     row.in_pool = true;
     row.assigned_to = null;
+    const clientRaw = pick(b, CLIENT_KEYS) ?? urlClient;
+    const clientId = clientRaw ? clientIds.get(clientRaw.toLowerCase()) : undefined;
+    if (clientId) row.client_id = clientId;
     return row;
   }).filter((r) => r.phone || r.email || r.full_name !== 'بدون اسم');
 
   if (!rows.length) return NextResponse.json({ ok: false, error: 'no leads in body' }, { status: 400 });
 
-  const admin = createAdminClient();
   const { data, error } = await admin
     .from('leads')
     .upsert(rows, { onConflict: 'phone_normalized', ignoreDuplicates: true })

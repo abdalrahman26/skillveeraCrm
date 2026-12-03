@@ -12,7 +12,7 @@ import LeadFiles from '@/components/LeadFiles';
 import AccessRequests from '@/components/AccessRequests';
 import LeadInfoForm, { infoLabel } from '@/components/LeadInfoForm';
 import { Empty, PageLoader, StageBadge } from '@/components/ui';
-import { useSupabase } from '@/lib/hooks';
+import { useClients, useSupabase } from '@/lib/hooks';
 import { can } from '@/lib/perms';
 import { FOLLOWUP_TYPES, LOST_REASONS, SERVICES, SOURCES, findOpt, stageOf } from '@/lib/constants';
 import { fmtDateTime, fmtNum, fromNow, waLink } from '@/lib/format';
@@ -26,6 +26,7 @@ export default function LeadPage() {
   const supabase = useSupabase();
   const router = useRouter();
   const { tr, L, lang } = useI18n();
+  const { nameOf: clientName } = useClients();
   const [lead, setLead] = useState<Lead | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [fus, setFus] = useState<Followup[]>([]);
@@ -99,7 +100,7 @@ export default function LeadPage() {
             <StageBadge status={lead.status} />
           </div>
           <div className="text-sm text-slate-500">
-            {[lead.company, lead.service && L(findOpt(SERVICES, lead.service)), lead.source && L(findOpt(SOURCES, lead.source))].filter(Boolean).join(' · ') || '—'}
+            {[clientName(lead.client_id) && `${tr('العميل', 'Client')}: ${clientName(lead.client_id)}`, lead.company, lead.service && L(findOpt(SERVICES, lead.service)), lead.source && L(findOpt(SOURCES, lead.source))].filter(Boolean).join(' · ') || '—'}
           </div>
           {lead.phone && <div className="text-sm font-semibold tabular-nums text-slate-700"><span dir="ltr">{lead.phone}</span></div>}
         </div>

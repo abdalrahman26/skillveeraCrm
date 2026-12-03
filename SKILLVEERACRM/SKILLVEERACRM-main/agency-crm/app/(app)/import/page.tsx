@@ -6,9 +6,9 @@ import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from '
 import { toast } from 'sonner';
 import { useApp } from '@/components/AppContext';
 import { NoAccess, UserPicker } from '@/components/ui';
-import { useSupabase } from '@/lib/hooks';
+import { useSupabase, useClients, useServices } from '@/lib/hooks';
 import { can } from '@/lib/perms';
-import { SERVICES, SOURCES, STAGES } from '@/lib/constants';
+import { SOURCES, STAGES } from '@/lib/constants';
 import {
   BASIC_KEYS, FIELDS, clean, guessMap, guessNoteCols, makeOwnerMatcher, parseDate, parseStatus, uuid, yesterday, type FieldKey,
 } from '@/lib/import-utils';
@@ -32,6 +32,8 @@ type Prepared = {
 export default function ImportPage() {
   const { profile, team } = useApp();
   const supabase = useSupabase();
+  const { active: clientList } = useClients();
+  const { options: serviceOpts } = useServices();
   const { tr, L } = useI18n();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [fileName, setFileName] = useState('');
@@ -40,6 +42,7 @@ export default function ImportPage() {
   const [map, setMap] = useState<Record<FieldKey, string>>({} as Record<FieldKey, string>);
   const [defSource, setDefSource] = useState('');
   const [defService, setDefService] = useState('');
+  const [defClient, setDefClient] = useState('');
   const [keepExtra, setKeepExtra] = useState(true);
   const [mode, setMode] = useState<'pool' | 'now' | 'hold'>('pool');
   const [users, setUsers] = useState<string[]>([]);
@@ -99,6 +102,7 @@ export default function ImportPage() {
       }
       lead.source = lead.source || defSource || null;
       lead.service = lead.service || defService || null;
+      if (defClient) lead.client_id = defClient;
 
       const extra: Record<string, string> = {};
       if (keepExtra) {
@@ -139,7 +143,7 @@ export default function ImportPage() {
       });
     }
     return { out, dupFile, skipped };
-  }, [step, running, rows, map, headers, keepExtra, defSource, defService, leadsState, workedStage, workedDate, canAssign, matchOwner, ownerPick, noteCols, statusPick]);
+  }, [step, running, rows, map, headers, keepExtra, defSource, defService, defClient, leadsState, workedStage, workedDate, canAssign, matchOwner, ownerPick, noteCols, statusPick]);
 
   const summary = useMemo(() => {
     const p = prepared.out;
@@ -651,9 +655,17 @@ export default function ImportPage() {
               <div>
                 <label className="label">{tr('الخدمة (لو مش موجودة في الشيت)', 'Service (if not in the sheet)')}</label>
                 <select className="input" value={defService} onChange={(e) => setDefService(e.target.value)}>
-                  <option value="">—</option>{SERVICES.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
+                  <option value="">—</option>{serviceOpts.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
                 </select>
               </div>
+              {clientList.length > 0 && (
+                <div>
+                  <label className="label">{tr('العميل (كل الليدز دي تابعة له)', 'Client (all these leads belong to)')}</label>
+                  <select className="input" value={defClient} onChange={(e) => setDefClient(e.target.value)}>
+                    <option value="">—</option>{clientList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" className="accent-indigo-600" checked={keepExtra} onChange={(e) => setKeepExtra(e.target.checked)} />
                 {tr('احفظ باقي الأعمدة كبيانات إضافية في الليد', 'Keep other columns as extra lead data')}

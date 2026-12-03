@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { useSupabase } from '@/lib/hooks';
-import { SERVICES, SOURCES } from '@/lib/constants';
+import { useClients, useServices, useSupabase } from '@/lib/hooks';
+import { SOURCES } from '@/lib/constants';
 import { useI18n } from '@/lib/i18n';
 import type { Lead } from '@/lib/types';
 
@@ -27,12 +27,16 @@ export default function LeadInfoForm({
 }: { lead: Lead; onSaved: () => void; bare?: boolean; onDone?: () => void }) {
   const supabase = useSupabase();
   const { tr, L } = useI18n();
+  const { active: clientList } = useClients();
+  const { options: serviceOpts } = useServices();
+  const [clientId, setClientId] = useState(lead.client_id ?? '');
   const init = () => Object.fromEntries(INFO_FIELDS.map((k) => [k, (lead[k] as string | null) ?? ''])) as F;
   const [f, setF] = useState<F>(init);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setF(init()); }, [lead]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setF(init()); setClientId(lead.client_id ?? ''); }, [lead]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = INFO_FIELDS.some((k) => (f[k] || '').trim() !== ((lead[k] as string | null) ?? ''));
+  const clientChanged = clientId !== (lead.client_id ?? '');
+  const dirty = clientChanged || INFO_FIELDS.some((k) => (f[k] || '').trim() !== ((lead[k] as string | null) ?? ''));
 
   async function save() {
     if (saving) return;
@@ -53,7 +57,13 @@ export default function LeadInfoForm({
         return toast.error(tr('مش عندك صلاحية تعدّل الليد ده — شغّل كود الداتابيز migration-v3.sql', "You can't edit this lead — run migration-v3.sql"));
       }
     }
+    let clientFail = false;
+    if (!error && clientChanged) {
+      const res = await supabase.from('leads').update({ client_id: clientId || null }).eq('id', lead.id).select('id');
+      clientFail = !!res.error || !(res.data ?? []).length;
+    }
     setSaving(false);
+    if (!error && clientFail) return toast.error(tr('اتحفظت باقي البيانات لكن العميل ماتغيرش — شغّل migration-v11.sql أو مفيش صلاحية', "Details saved but the client wasn't changed — run migration-v11.sql or you lack permission"));
     if (error) {
       return toast.error(/duplicate|23505|phone_normalized/i.test(error.message + (error.code ?? ''))
         ? tr('الرقم ده موجود في ليد تاني', 'This phone exists on another lead')
@@ -64,8 +74,19 @@ export default function LeadInfoForm({
     onDone?.();
   }
 
-  const fields = INFO_FIELDS.map((k) => {
-    const list = k === 'service' ? SERVICES : k === 'source' ? SOURCES : null;
+  const clientField = clientList.length > 0 || clientId ? (
+    <div key="client_id">
+      <label className="label">{tr('العميل', 'Client')}</label>
+      <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+        <option value="">—</option>
+        {clientList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {clientId && !clientList.some((c) => c.id === clientId) && <option value={clientId}>{tr('عميل غير نشط', 'Inactive client')}</option>}
+      </select>
+    </div>
+  ) : null;
+
+  const fields = [...INFO_FIELDS.map((k) => {
+    const list = k === 'service' ? serviceOpts : k === 'source' ? SOURCES : null;
     return (
       <div key={k}>
         <label className="label">{infoLabel(k, tr)}</label>
@@ -81,7 +102,7 @@ export default function LeadInfoForm({
         )}
       </div>
     );
-  });
+  }), clientField];
 
   if (bare) {
     return (

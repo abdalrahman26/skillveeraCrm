@@ -5,18 +5,20 @@ import { toast } from 'sonner';
 import { Modal, UserPicker } from './ui';
 import PhoneExists, { type ExistingLead } from './PhoneExists';
 import { useApp } from './AppContext';
-import { useSupabase } from '@/lib/hooks';
+import { useClients, useServices, useSupabase } from '@/lib/hooks';
 import { can } from '@/lib/perms';
-import { SERVICES, SOURCES } from '@/lib/constants';
+import { SOURCES } from '@/lib/constants';
 import { useI18n } from '@/lib/i18n';
 
 export function AddLeadModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const { profile, team } = useApp();
   const supabase = useSupabase();
   const { tr, L } = useI18n();
+  const { active: clientList } = useClients();
+  const { options: serviceOpts } = useServices();
   // اللي مش بيشوف كل الليدز: الليد اللي بيضيفه بإيده بيبقى باسمه (عشان ميضيفش ليد ويختفي منه)
   const canAssign = can(profile, 'assign') && can(profile, 'view_all');
-  const empty = { full_name: '', phone: '', email: '', company: '', job_title: '', service: '', source: '', budget: '', city: '', note: '' };
+  const empty = { full_name: '', phone: '', email: '', company: '', job_title: '', service: '', client_id: '', source: '', budget: '', city: '', note: '' };
   const [f, setF] = useState(empty);
   const [assignTo, setAssignTo] = useState<string>(canAssign ? 'pool' : profile.id);
   const [saving, setSaving] = useState(false);
@@ -66,9 +68,17 @@ export function AddLeadModal({ open, onClose, onSaved }: { open: boolean; onClos
           <div>
             <label className="label">{tr('الخدمة المطلوبة', 'Service')}</label>
             <select className="input" value={f.service} onChange={set('service')}>
-              <option value="">—</option>{SERVICES.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
+              <option value="">—</option>{serviceOpts.map((s) => <option key={s.value} value={s.value}>{L(s)}</option>)}
             </select>
           </div>
+          {clientList.length > 0 && (
+            <div>
+              <label className="label">{tr('العميل', 'Client')}</label>
+              <select className="input" value={f.client_id} onChange={set('client_id')}>
+                <option value="">—</option>{clientList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label className="label">{tr('المصدر', 'Source')}</label>
             <select className="input" value={f.source} onChange={set('source')}>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  BarChart3, BellRing, Languages, LayoutDashboard, LogOut, Menu, ShieldCheck, Shuffle, Upload, Users, X, HardDrive,
+  BarChart3, BellRing, Briefcase, Languages, LayoutDashboard, LogOut, Menu, ShieldCheck, Shuffle, Upload, Users, X, HardDrive,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -23,6 +23,7 @@ const NAV: { href: string; ar: string; en: string; icon: LucideIcon; perm?: Perm
   { href: '/', ar: 'الرئيسية', en: 'Dashboard', icon: LayoutDashboard },
   { href: '/leads', ar: 'الليدز', en: 'Leads', icon: Users },
   { href: '/followups', ar: 'المتابعات', en: 'Follow-ups', icon: BellRing },
+  { href: '/clients', ar: 'العملاء والخدمات', en: 'Clients & services', icon: Briefcase, perm: 'manage_distribution' },
   { href: '/import', ar: 'استيراد شيت', en: 'Import sheet', icon: Upload, perm: 'import' },
   { href: '/distribution', ar: 'التوزيع التلقائي', en: 'Auto distribution', icon: Shuffle, perm: 'manage_distribution' },
   { href: '/reports', ar: 'التقارير', en: 'Reports', icon: BarChart3, perm: 'reports' },

@@ -27,6 +27,7 @@ export interface Lead {
   company: string | null;
   job_title: string | null;
   service: string | null;
+  client_id?: string | null;
   budget: string | null;
   source: string | null;
   campaign: string | null;
@@ -107,4 +108,18 @@ export interface DistributionSettings {
   next_run_at: string | null;
   last_run_at: string | null;
   last_run_count: number;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ServiceItem {
+  id: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
 }

@@ -10,6 +10,7 @@ export interface LeadFilters {
   status: string;
   source: string;
   service: string;
+  client: string;
   assigned: string; // '' | 'none' | 'me' | userId
   followup: string; // '' | 'overdue' | 'today' | 'none'
   sort: string;
@@ -17,7 +18,7 @@ export interface LeadFilters {
 }
 
 export const EMPTY_FILTERS: LeadFilters = {
-  q: '', status: '', source: '', service: '', assigned: '', followup: '', sort: 'created_at',
+  q: '', status: '', source: '', service: '', client: '', assigned: '', followup: '', sort: 'created_at',
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +34,7 @@ export function buildLeadsQuery(supabase: any, f: LeadFilters, meId: string, wit
   if (f.status) q = q.eq('status', f.status);
   if (f.source) q = q.eq('source', f.source);
   if (f.service) q = q.eq('service', f.service);
+  if (f.client) q = q.eq('client_id', f.client);
   if (f.assigned === 'none') q = q.is('assigned_to', null);
   else if (f.assigned === 'me') q = q.eq('assigned_to', meId);
   else if (f.assigned) q = q.eq('assigned_to', f.assigned);
